@@ -1,0 +1,53 @@
+[package]
+name = "warp-api"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+async-trait = "0.1.92"
+axum = { version = "0.8.9", features = ["json", "http1", "http2", "tokio"] }
+base64 = "0.23.1"
+bytes = "1.12.1"
+chrono = { version = "0.4.45", features = ["serde"] }
+futures = "0.3.34"
+http = "1.5.0"
+hyper = { version = "1.12.0", features = ["server", "http1", "http2"] }
+hyper-util = { version = "0.1.21", features = ["server", "server-auto", "tokio", "service"] }
+reqwest = { version = "0.13.5", default-features = false, features = ["rustls", "json", "stream", "http2"] }
+rustls = { version = "0.23.45", default-features = false, features = ["logging", "ring", "std", "tls12"] }
+rustls-pki-types = "1.15.1"
+serde = "1.0.229"
+serde_json = "1.0.151"
+serde_urlencoded = "0.7.1"
+socket2 = "0.6.5"
+thiserror = "2.0.21"
+tokio = { version = "1.53.2", features = ["rt-multi-thread", "net", "macros", "sync", "time", "io-util"] }
+tokio-rustls = { version = "0.26.6", default-features = false }
+tokio-stream = { version = "0.1.19", features = ["sync"] }
+tower = { version = "0.5.3", features = ["util"] }
+tracing = "0.1.44"
+warp-auth = { version = "0.0.1", path = "../warp-auth" }
+warp-backend = { version = "0.0.1", path = "../warp-backend" }
+warp-ca = { version = "0.0.1", path = "../warp-ca" }
+warp-rbac = { version = "0.0.1", path = "../warp-rbac" }
+warp-types.workspace = true
+sha2 = "0.11.0"
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+axum = { version = "0.8.9", features = ["json", "http1", "http2", "tokio", "form", "query"] }
+base64 = "0.23.1"
+flate2 = "1"
+jsonwebtoken = { version = "11", default-features = false, features = ["rust_crypto", "use_pem"] }
+rand = "0.10.3"
+rcgen = "0.14.10"
+roxmltree = "0.21"
+rsa = { version = "0.9", features = ["sha2", "pem"] }
+tempfile = "3.27.0"
+url = "2.5.8"
+webauthn-authenticator-rs = { version = "0.5", features = ["softpasskey"] }

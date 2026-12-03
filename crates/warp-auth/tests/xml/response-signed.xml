@@ -1,0 +1,36 @@
+<samlp:Response xmlns:samlp="urn:oasis:names:tc:SAML:2.0:protocol" xmlns:saml="urn:oasis:names:tc:SAML:2.0:assertion" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" ID="_r9z8y7" Version="2.0" IssueInstant="2026-10-12T10:00:00Z" Destination="https://console.test/-/warp/sso/saml/acs" InResponseTo="_req123">
+  <saml:Issuer>https://idp.test/metadata</saml:Issuer><ds:Signature xmlns:ds="http://www.w3.org/2000/09/xmldsig#"><ds:SignedInfo><ds:CanonicalizationMethod Algorithm="http://www.w3.org/2001/10/xml-exc-c14n#"/><ds:SignatureMethod Algorithm="http://www.w3.org/2001/04/xmldsig-more#rsa-sha256"/><ds:Reference URI="#_r9z8y7"><ds:Transforms><ds:Transform Algorithm="http://www.w3.org/2000/09/xmldsig#enveloped-signature"/><ds:Transform Algorithm="http://www.w3.org/2001/10/xml-exc-c14n#"/></ds:Transforms><ds:DigestMethod Algorithm="http://www.w3.org/2001/04/xmlenc#sha256"/><ds:DigestValue>h0fEI2ZspDtJJoimkGxZszO7nwju3++eb+7504HGze8=</ds:DigestValue></ds:Reference></ds:SignedInfo><ds:SignatureValue>KPv8wLJAXKhHDjgEufZ+JGcRYMKtJn7wOP3IMieArhRnATxdDbSYzEDAZ543NAgaFvuc4AkK3rA9rfP9XBaELOoD1aKO9oSLE7lU+5q6DtWnREG8JajQibgfazEGu7FodjcBkSheb5nO+ImRbNE+ysf22+kYHFQa6kTKHN8MUBVwQCHNGihZpnbgNh4PdmAtDYNAotlbGluzQSLyj9nRXE3Y4TbzynzW53C2Z8pjYro+46+Tb1bwidXO1mtkwAZ/Mc/ELHyG6BhXO/FlXqi737Yl4pfZEcFZJwz5jJjA6/0HDLewkRfJcgQQAx3jUbCgfDDLsnYIgKMRDnZ2MY/18Q==</ds:SignatureValue><ds:KeyInfo><ds:X509Data><ds:X509Certificate>MIIC5jCCAc6gAwIBAgIUGamoeQ3KUzL/QIU/pkXI9x3sDSUwDQYJKoZIhvcNAQEL
+BQAwEzERMA8GA1UEAwwIdGVzdC1pZHAwHhcNMjYxMDEyMTExODUzWhcNMzYxMDA5
+MTExODUzWjATMREwDwYDVQQDDAh0ZXN0LWlkcDCCASIwDQYJKoZIhvcNAQEBBQAD
+ggEPADCCAQoCggEBAJ3gOOuF/nY78kl7olvlMfcUmbxiS2R889pimdZkzlF9wc7o
+wAvjMst+DBp4yF/R0rwpTNMHoWJ/c1a/JeF3TS4n6kPWAaTJgtOSnwDFv7NsSD6p
+BC4TjSKqyY1k+elB6YwD8Ap50JIS0l50IRM6sCyix8AZB+QBxpQv6hIa3AN2oY5Y
+LjLi0qezJ/F0szaTL8c6xY+jdULSpdpBKh7vjLBt2zytteyuLS48uu7qnb525WVW
+12uKi3KdUSjGt6IP+MTGIHVKn8VJ6KGuvNy/htgax54RUNaNl7PX8JfliR5VeDcf
+VwJZmBu1MU+wOA4FG7qBrXC1mHs599dVJvRcbVECAwEAAaMyMDAwHQYDVR0OBBYE
+FDfHs3jSNx2RmR2Fve1n8xSJcAp5MA8GA1UdEwEB/wQFMAMBAf8wDQYJKoZIhvcN
+AQELBQADggEBAHh1jBEopGNOogg99g479Ez3b5px03YpaIZ/pgNw0OKQEEb+Lqvx
+tz9hoH4yQTVGr+cYjTUggtZQmtHFeELyZSnhuaym3QGSc+MrVTDi7cnDXHGfpput
+o3rrylsgLvlMk8bmsRBYgMBggHcUbMp2eIvnSjsRVNJ80FtJhDQrp6S90LPuCGmQ
+ZOZuxIx21PPZW8xAHl9vYbpgCwK8gxI1eK1R7eqAqawLezttgeMxdSgT4hxBuTGv
+JcHCmjSjuOXSxwZ/Lnaa18cYEYqqvLxjdJMFvckmNoo+ooIMyRj2VUelGD3w9RLl
+I2zp9V+i8TW8qrETzc2e0uAfNxxbp6TH94Q=
+</ds:X509Certificate></ds:X509Data></ds:KeyInfo></ds:Signature><samlp:Status><samlp:StatusCode Value="urn:oasis:names:tc:SAML:2.0:status:Success"/></samlp:Status>
+  <saml:Assertion xmlns:saml="urn:oasis:names:tc:SAML:2.0:assertion" ID="_a1b2c3" Version="2.0" IssueInstant="2026-10-12T10:00:00Z">
+  <saml:Issuer>https://idp.test/metadata</saml:Issuer><saml:Subject>
+    <saml:NameID Format="urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress">Alice@Example.com</saml:NameID>
+    <saml:SubjectConfirmation Method="urn:oasis:names:tc:SAML:2.0:cm:bearer">
+      <saml:SubjectConfirmationData InResponseTo="_req123" NotOnOrAfter="2026-10-12T10:10:00Z" Recipient="https://console.test/-/warp/sso/saml/acs"/>
+    </saml:SubjectConfirmation>
+  </saml:Subject>
+  <saml:Conditions NotBefore="2026-10-12T09:55:00Z" NotOnOrAfter="2026-10-12T10:10:00Z">
+    <saml:AudienceRestriction><saml:Audience>https://console.test/-/warp/sso/saml/acs</saml:Audience></saml:AudienceRestriction>
+  </saml:Conditions>
+  <saml:AuthnStatement AuthnInstant="2026-10-12T10:00:00Z" SessionIndex="_s1"><saml:AuthnContext><saml:AuthnContextClassRef>urn:oasis:names:tc:SAML:2.0:ac:classes:PasswordProtectedTransport</saml:AuthnContextClassRef></saml:AuthnContext></saml:AuthnStatement>
+  <saml:AttributeStatement>
+    <saml:Attribute Name="email" NameFormat="urn:oasis:names:tc:SAML:2.0:attrname-format:unspecified"><saml:AttributeValue xsi:type="xs:string">alice@example.com</saml:AttributeValue></saml:Attribute>
+    <saml:Attribute Name="http://schemas.microsoft.com/ws/2008/06/identity/claims/groups"><saml:AttributeValue xsi:type="xs:string">eng</saml:AttributeValue><saml:AttributeValue xsi:type="xs:string">platform &amp; "ops"</saml:AttributeValue></saml:Attribute>
+    <saml:Attribute Name="displayName" FriendlyName="name"><saml:AttributeValue>Alice Liddell</saml:AttributeValue></saml:Attribute>
+  </saml:AttributeStatement>
+</saml:Assertion>
+</samlp:Response>

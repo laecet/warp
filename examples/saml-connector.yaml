@@ -1,0 +1,17 @@
+# Sign in with a SAML 2.0 provider: here AWS IAM Identity Center, whose
+# applications speak SAML only. Register the ACS URL as the application's
+# ACS and the audience (entity_id, the ACS URL unless set); map the
+# `email` attribute to ${user:email} and `groups` to ${user:groups}.
+# Entra ID and Google Workspace SAML applications work the same way and,
+# unlike their OpenID Connect side, can carry group memberships.
+kind: saml_connector
+metadata:
+  name: aws
+spec:
+  display: AWS
+  idp_metadata_url: https://portal.sso.eu-central-1.amazonaws.com/saml/metadata/MDAwMDAwMDAwMDAwX2lucy0wMDAwMDAwMDAwMDAwMDAw
+  acs_url: https://warp.example/-/warp/sso/saml/acs
+  username_attribute: email
+  attributes_to_roles:
+    - { name: groups, value: platform, roles: [admin] }
+    - { name: groups, value: engineering, roles: [dev] }

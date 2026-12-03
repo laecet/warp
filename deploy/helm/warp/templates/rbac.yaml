@@ -1,0 +1,110 @@
+{{- $cluster := eq .Values.mode "cluster" }}
+{{- $servesKube := or (and $cluster .Values.kube.inCluster) (and (not $cluster) .Values.agent.kube.inCluster) }}
+{{- /* The account that serves the hosting cluster: the auth pod's agent in mode cluster, the agent itself otherwise. */}}
+{{- $agentAccount := ternary (include "warp.authName" .) (include "warp.fullname" .) $cluster }}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ ternary (include "warp.proxyName" .) (include "warp.fullname" .) $cluster }}
+  namespace: {{ .Release.Namespace }}
+  labels: {{- include "warp.labels" . | nindent 4 }}
+{{- if $cluster }}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ include "warp.authName" . }}
+  namespace: {{ .Release.Namespace }}
+  labels: {{- include "warp.labels" . | nindent 4 }}
+{{- if .Values.rbac.create }}
+---
+# The auth service asks the API server whose token a joining proxy holds,
+# and writes its host CA where the proxies can read it.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ include "warp.authName" . }}-{{ .Release.Namespace }}
+  labels: {{- include "warp.labels" . | nindent 4 }}
+rules:
+  - apiGroups: [authentication.k8s.io]
+    resources: [tokenreviews]
+    verbs: [create]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ include "warp.authName" . }}-{{ .Release.Namespace }}
+  labels: {{- include "warp.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: {{ include "warp.authName" . }}-{{ .Release.Namespace }}
+subjects:
+  - kind: ServiceAccount
+    name: {{ include "warp.authName" . }}
+    namespace: {{ .Release.Namespace }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ include "warp.authName" . }}
+  namespace: {{ .Release.Namespace }}
+  labels: {{- include "warp.labels" . | nindent 4 }}
+rules:
+  - apiGroups: [""]
+    resources: [configmaps]
+    resourceNames: [{{ include "warp.caConfigMap" . }}]
+    verbs: [get, update, patch]
+  # Creating needs no name restriction the API can express; the Role is
+  # scoped to the namespace.
+  - apiGroups: [""]
+    resources: [configmaps]
+    verbs: [create]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ include "warp.authName" . }}
+  namespace: {{ .Release.Namespace }}
+  labels: {{- include "warp.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ include "warp.authName" . }}
+subjects:
+  - kind: ServiceAccount
+    name: {{ include "warp.authName" . }}
+    namespace: {{ .Release.Namespace }}
+{{- end }}
+{{- end }}
+{{- if and .Values.rbac.create $servesKube }}
+---
+# Serving the hosting cluster means forwarding requests as the person, so
+# the pod needs to impersonate users and groups; what they may then do is
+# decided by Kubernetes RBAC for those users and groups.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ include "warp.fullname" . }}-impersonate
+  labels: {{- include "warp.labels" . | nindent 4 }}
+rules:
+  # Only users and groups are impersonated; what they may do is Kubernetes
+  # RBAC's decision.
+  - apiGroups: [""]
+    resources: [users, groups]
+    verbs: [impersonate]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ include "warp.fullname" . }}-impersonate
+  labels: {{- include "warp.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: {{ include "warp.fullname" . }}-impersonate
+subjects:
+  - kind: ServiceAccount
+    name: {{ $agentAccount }}
+    namespace: {{ .Release.Namespace }}
+{{- end }}

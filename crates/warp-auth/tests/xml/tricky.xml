@@ -1,0 +1,10 @@
+<?xml version="1.0"?>
+<!-- top comment -->
+<a:root xmlns:a="urn:a" xmlns:b="urn:b" xmlns="urn:def" xmlns:unused="urn:unused" b:attr="x&amp;y" attr2="&quot;q&quot;	tab&#xD;" z="1">
+  <child a:ref="r">text &amp; &lt;more&gt; &#xD; end</child>
+  <b:leaf xmlns:b="urn:b"/>
+  <a:other xmlns="urn:other"><inner xmlns=""/><![CDATA[<cdata & stuff>]]></a:other>
+  <!-- inner comment -->
+  <?pi data?>
+  <e:ext xmlns:e="urn:e" xml:lang="en" e:q="1"><b:in b:x="2"/></e:ext>
+</a:root>

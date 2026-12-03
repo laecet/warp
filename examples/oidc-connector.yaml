@@ -1,0 +1,17 @@
+# Sign in with an OpenID Connect provider. Register the redirect URL with
+# the provider; the client secret is stripped from listings and kept when
+# the connector is re-applied without it.
+kind: oidc_connector
+metadata:
+  name: okta
+spec:
+  display: Okta
+  issuer: https://example.okta.com
+  client_id: 0oa...
+  client_secret: "..."
+  redirect_url: https://warp.example/-/warp/sso/callback
+  scopes: [openid, profile, email, groups]
+  username_claim: email
+  claims_to_roles:
+    - { claim: groups, value: platform, roles: [admin] }
+    - { claim: groups, value: engineering, roles: [dev] }

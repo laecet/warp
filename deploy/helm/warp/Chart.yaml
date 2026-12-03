@@ -1,0 +1,8 @@
+apiVersion: v2
+name: warp
+description: Warp infrastructure access - auth service, proxy, web console, and SSH/Kubernetes/app agents
+type: application
+version: 0.0.1
+appVersion: "0.0.1"
+keywords: [access, ssh, kubernetes, zero-trust]
+sources: [https://github.com/laecet/warp]

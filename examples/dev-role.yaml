@@ -1,0 +1,16 @@
+kind: role
+metadata:
+  name: dev
+spec:
+  options:
+    max_session_ttl: 10h
+    forward_agent: true
+  allow:
+    logins: ["{{trait.logins}}", ubuntu]
+    server_labels: { env: [dev, staging] }
+    app_labels: { "*": ["*"] }
+    kube_labels: { env: [dev] }
+    kube_groups: [developers]
+    rules:
+      - resources: [server, app, kube_cluster, session]
+        verbs: [read, list]

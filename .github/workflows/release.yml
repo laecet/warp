@@ -1,0 +1,140 @@
+name: release
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+
+permissions:
+  contents: write
+  packages: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.tag.outputs.version || steps.semantic.outputs.new_release_version }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      # A tag pushed by hand is released as it stands.
+      - id: tag
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --generate-notes
+      # On main the commits since the last tag decide the version; a tag made
+      # here starts no workflow of its own, so the jobs below build it.
+      - id: semantic
+        if: github.ref_type == 'branch'
+        uses: cycjimmy/semantic-release-action@v4
+        with:
+          extra_plugins: conventional-changelog-conventionalcommits@^9.1.0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  # After the binaries: the console offers them, so the image carries them.
+  image:
+    runs-on: ubuntu-latest
+    needs: [version, binaries]
+    if: needs.version.outputs.version != ''
+    env:
+      IMAGE: ghcr.io/${{ github.repository }}
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: "v${{ needs.version.outputs.version }}" }
+      - run: scripts/stamp-version.sh "$VERSION"
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: wsh-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/wsh/downloads
+      - run: ls -l "$RUNNER_TEMP/wsh/downloads"
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          build-contexts: downloads=${{ runner.temp }}/wsh
+          platforms: linux/amd64
+          push: true
+          provenance: false
+          # The charts default image.tag to appVersion, which has no `v`.
+          tags: |
+            ${{ env.IMAGE }}:${{ env.VERSION }}
+            ${{ env.IMAGE }}:latest
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  # wsh for people's own machines, attached to the release and put in the image.
+  binaries:
+    needs: version
+    if: needs.version.outputs.version != ''
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-latest
+            targets: x86_64-unknown-linux-musl aarch64-unknown-linux-musl x86_64-pc-windows-gnu
+          # Apple's SDK is only on a Mac.
+          - runner: macos-latest
+            targets: aarch64-apple-darwin
+    runs-on: ${{ matrix.runner }}
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: "v${{ needs.version.outputs.version }}" }
+      - run: scripts/stamp-version.sh "$VERSION"
+      - name: Build tools
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends pkg-config cmake perl make musl-tools gcc-mingw-w64-x86-64 nasm python3-venv
+          python3 -m venv "$RUNNER_TEMP/zig"
+          "$RUNNER_TEMP/zig/bin/pip" install cargo-zigbuild==0.24.1 ziglang==0.17.1
+          echo "$RUNNER_TEMP/zig/bin" >> "$GITHUB_PATH"
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with: { key: wsh }
+      - run: scripts/build-wsh.sh out ${{ matrix.targets }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wsh-${{ runner.os }}
+          path: out/wsh-*
+          retention-days: 1
+      - name: Attach to the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cd out
+          for file in wsh-*; do
+            if command -v sha256sum >/dev/null; then sha256sum "$file"; else shasum -a 256 "$file"; fi > "$file.sha256"
+          done
+          gh release upload "v$VERSION" wsh-* --clobber --repo "$GITHUB_REPOSITORY"
+
+  chart:
+    runs-on: ubuntu-latest
+    needs: [version, image]
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: "v${{ needs.version.outputs.version }}" }
+      - uses: azure/setup-helm@v4
+      - name: Package and push the charts
+        run: |
+          version="${{ needs.version.outputs.version }}"
+          helm package deploy/helm/warp --version "$version" --app-version "$version" -d dist
+          helm package deploy/helm/warp-operator --version "$version" --app-version "$version" -d dist
+          echo "${{ secrets.GITHUB_TOKEN }}" | helm registry login ghcr.io -u "${{ github.actor }}" --password-stdin
+          helm push dist/warp-"$version".tgz oci://ghcr.io/${{ github.repository_owner }}/charts
+          helm push dist/warp-operator-"$version".tgz oci://ghcr.io/${{ github.repository_owner }}/charts

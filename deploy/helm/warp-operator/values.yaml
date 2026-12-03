@@ -1,0 +1,35 @@
+image:
+  repository: ghcr.io/laecet/warp
+  tag: ""
+  pullPolicy: IfNotPresent
+
+# The cluster's proxy or console. Without caPin (and with no CA file in the
+# join Secret) the operator asks it over its publicly trusted certificate
+# for the host CA and the API address, the way `wsh login` does.
+proxyUrl: https://warp.example.com
+# token:      joinSecret holds `token` (from `wctl tokens add --roles operator`)
+#             and, unless caPin is set, `host-ca.pem`.
+# iam:        tokenName names an iam token (join_method: iam with allow rules
+#             admitting this pod's AWS role); no Secret is needed.
+# kubernetes: for an operator in the hub's own cluster: tokenName names a
+#             kubernetes token admitting this pod's service account, and
+#             caConfigMap is the ConfigMap the hub publishes its host CA to
+#             (<release>-ca of the warp chart). No Secret is needed.
+joinMethod: token
+joinSecret: warp-operator-join
+tokenName: ""
+caPin: ""
+caConfigMap: ""
+# The hub's cluster name, the audience of the projected token (kubernetes).
+clusterName: warp
+# Namespace whose Warp resources this operator reconciles; the release
+# namespace when empty. Resources are keyed by name, so one namespace per
+# cluster keeps two WarpUsers from fighting over one Warp user.
+namespace: ""
+
+# For an iam join from EKS: [{name: AWS_REGION, value: eu-central-1}].
+extraEnv: []
+resources: {}
+nodeSelector: {}
+tolerations: []
+affinity: {}

@@ -1,0 +1,23 @@
+{{- if eq .Values.mode "cluster" }}
+Warp is starting. Once the Service has an address, point DNS for
+{{ .Values.proxy.publicHostname }} at it, then create the first admin:
+
+  kubectl -n {{ .Release.Namespace }} exec statefulset/{{ include "warp.fullname" . }} -- \
+    wctl --data-dir /var/lib/warp/auth --cluster {{ .Values.clusterName }} resources apply -f /dev/stdin < examples/admin-role.yaml
+  kubectl -n {{ .Release.Namespace }} exec statefulset/{{ include "warp.fullname" . }} -- \
+    wctl --data-dir /var/lib/warp/auth --cluster {{ .Values.clusterName }} users add admin --roles admin
+
+Log in with the host CA's pin:
+
+  pin=$(kubectl -n {{ .Release.Namespace }} exec statefulset/{{ include "warp.fullname" . }} -- wctl --data-dir /var/lib/warp/auth --cluster {{ .Values.clusterName }} ca pin)
+  wsh --proxy https://{{ .Values.proxy.publicHostname }}{{ if ne (int .Values.service.port) 443 }}:{{ .Values.service.port }}{{ end }} login --user admin --ca-pin "$pin"
+{{- if .Values.proxy.web.enabled }}
+
+The console is at {{ .Values.proxy.web.url | default (printf "https://%s" .Values.proxy.publicHostname) }}/
+{{- end }}
+{{- else }}
+The agent joins {{ .Values.agent.proxyUrl }} with the token in secret {{ .Values.agent.joinSecret }}:
+
+  kubectl -n {{ .Release.Namespace }} create secret generic {{ .Values.agent.joinSecret }} \
+    --from-literal=token=$(wctl tokens add --roles kube,app) --from-file=host-ca.pem
+{{- end }}

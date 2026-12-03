@@ -1,0 +1,137 @@
+{{- $cluster := eq .Values.mode "cluster" }}
+{{- $name := ternary (include "warp.authName" .) (include "warp.fullname" .) $cluster }}
+{{- $joinMount := and (not $cluster) (or (eq .Values.agent.joinMethod "token") .Values.agent.caFromSecret) }}
+{{- $kubeJoin := and (not $cluster) (eq .Values.agent.joinMethod "kubernetes") }}
+# In mode cluster: the auth service (with the agent for the hosting cluster
+# and apps), one replica on the volume that holds the database and the CAs.
+# In mode agent: the agent, on a volume that keeps its joined identity.
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels: {{- include "warp.labels" . | nindent 4 }}
+    {{- if $cluster }}
+    app.kubernetes.io/component: auth
+    {{- end }}
+spec:
+  replicas: 1
+  serviceName: {{ $name }}
+  selector:
+    matchLabels:
+      {{- if $cluster }}
+      {{- include "warp.authSelectorLabels" . | nindent 6 }}
+      {{- else }}
+      {{- include "warp.selectorLabels" . | nindent 6 }}
+      {{- end }}
+  template:
+    metadata:
+      labels:
+        {{- if $cluster }}
+        {{- include "warp.authSelectorLabels" . | nindent 8 }}
+        {{- else }}
+        {{- include "warp.selectorLabels" . | nindent 8 }}
+        {{- end }}
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+        {{- with .Values.podAnnotations }}{{ toYaml . | nindent 8 }}{{- end }}
+    spec:
+      serviceAccountName: {{ $name }}
+      {{- with .Values.podSecurityContext }}
+      securityContext: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: warpd
+          image: {{ include "warp.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args: ["start", "--config", "/etc/warp/warp.yaml"]
+          env:
+            - name: RUST_LOG
+              value: info
+            {{- if and $cluster .Values.auth.databaseSecret }}
+            - name: WARP_DATABASE
+              valueFrom:
+                secretKeyRef: { name: {{ .Values.auth.databaseSecret }}, key: url }
+            {{- end }}
+            {{- with .Values.extraEnv }}{{ toYaml . | nindent 12 }}{{- end }}
+          {{- if $cluster }}
+          ports:
+            - { name: auth, containerPort: {{ (split ":" .Values.auth.listen)._1 }} }
+          readinessProbe:
+            tcpSocket: { port: auth }
+            periodSeconds: 5
+          livenessProbe:
+            tcpSocket: { port: auth }
+            periodSeconds: 30
+          {{- end }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - { name: config, mountPath: /etc/warp/warp.yaml, subPath: warp.yaml }
+            - { name: data, mountPath: /var/lib/warp }
+            {{- if $joinMount }}
+            - { name: join, mountPath: /etc/warp/join, readOnly: true }
+            {{- end }}
+            {{- if $kubeJoin }}
+            - { name: sa-join, mountPath: /var/run/secrets/warp, readOnly: true }
+            {{- end }}
+            {{- with .Values.extraVolumeMounts }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          resources: {{- toYaml (ternary .Values.auth.resources .Values.resources $cluster) | nindent 12 }}
+      volumes:
+        - name: config
+          configMap: { name: {{ $name }} }
+        {{- with .Values.extraVolumes }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+        {{- if $joinMount }}
+        - name: join
+          secret: { secretName: {{ .Values.agent.joinSecret }} }
+        {{- end }}
+        {{- if $kubeJoin }}
+        # The token the agent joins with: minted for the name of the cluster
+        # it joins, so the API server's own token cannot be replayed as a
+        # join. The auth service checks it against this cluster's issuer (the
+        # token's kubernetes_issuer), so it may run in another cluster.
+        - name: sa-join
+          projected:
+            sources:
+              - serviceAccountToken:
+                  audience: {{ .Values.agent.kubernetesAudience | default .Values.clusterName }}
+                  expirationSeconds: 3600
+                  path: token
+        {{- end }}
+        {{- if not .Values.persistence.enabled }}
+        # Without a volume the auth service would mint new CAs at every
+        # start and an agent would spend a single-use join token on every
+        # reschedule: keep persistence on, unless the agent joins with iam.
+        - name: data
+          emptyDir: {}
+        {{- else if .Values.persistence.existingClaim }}
+        - name: data
+          persistentVolumeClaim: { claimName: {{ .Values.persistence.existingClaim }} }
+        {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity: {{- toYaml . | nindent 8 }}
+      {{- end }}
+  {{- if and .Values.persistence.enabled (not .Values.persistence.existingClaim) }}
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: [ReadWriteOnce]
+        {{- if .Values.persistence.storageClass }}
+        storageClassName: {{ .Values.persistence.storageClass }}
+        {{- end }}
+        resources:
+          requests:
+            storage: {{ .Values.persistence.size }}
+  {{- end }}

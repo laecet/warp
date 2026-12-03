@@ -1,0 +1,45 @@
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  rust:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Build the console
+        run: cd web && npm ci && npm run lint && npm run build
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      - name: Format
+        run: cargo fmt --all --check
+      - name: Lint
+        run: cargo clippy --workspace --all-targets -- -D warnings
+      - name: Test
+        run: cargo test --workspace
+
+  helm:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-helm@v4
+      - run: helm lint deploy/helm/warp deploy/helm/warp-operator
+      - run: helm template warp deploy/helm/warp --set kube.inCluster=true > /dev/null
+      - run: helm template agent deploy/helm/warp --set mode=agent --set agent.joinMethod=iam --set agent.tokenName=aws-agents > /dev/null
+      - run: helm template operator deploy/helm/warp-operator --set joinMethod=kubernetes --set tokenName=operators --set caConfigMap=warp-ca > /dev/null
+      - run: helm template op deploy/helm/warp-operator > /dev/null

@@ -1,0 +1,26 @@
+[package]
+name = "warp-ca"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+base64 = "0.23.1"
+chrono = { version = "0.4.45", features = ["serde"] }
+ed25519-dalek = { version = "3.0.0", features = ["rand_core", "pkcs8", "pem"] }
+rand = "0.10.3"
+rcgen = { version = "0.14.10", features = ["pem", "ring"] }
+rustls-pki-types = "1.15.1"
+serde = "1.0.229"
+serde_json = "1.0.151"
+ssh-key = { version = "0.6.7", features = ["ed25519", "std"] }
+thiserror = "2.0.21"
+time = "0.3.55"
+warp-types.workspace = true
+x509-parser = { version = "0.18.1", features = ["verify"] }
+zeroize = "1.9.1"
+
+[lints]
+workspace = true

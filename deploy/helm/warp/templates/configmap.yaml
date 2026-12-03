@@ -1,0 +1,129 @@
+{{- if eq .Values.mode "cluster" }}
+# The auth service and, when kube or apps are set, the agent for them, in
+# one process on the volume. The agent joins the auth service over loopback
+# and tunnels to the proxies through their Service.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "warp.authName" . }}
+  namespace: {{ .Release.Namespace }}
+  labels: {{- include "warp.labels" . | nindent 4 }}
+data:
+  warp.yaml: |
+    cluster: {{ .Values.clusterName }}
+    data_dir: /var/lib/warp
+    auth:
+      enabled: true
+      listen: {{ .Values.auth.listen }}
+      # Clients reach the auth service through the proxies under the public hostname.
+      names: [{{ .Values.proxy.publicHostname }}, {{ include "warp.authName" . }}, {{ include "warp.authName" . }}.{{ .Release.Namespace }}.svc]
+      {{- if .Values.auth.database }}
+      database: {{ .Values.auth.database | quote }}
+      {{- end }}
+      password_min_length: {{ .Values.auth.passwordMinLength }}
+      {{- if .Values.proxy.web.enabled }}
+      # Passkeys are bound to the console's origin, so the auth service must know it.
+      web_url: {{ .Values.proxy.web.url | default (printf "https://%s" .Values.proxy.publicHostname) | quote }}
+      {{- end }}
+      publish_ca_configmap: {{ include "warp.caConfigMap" . }}
+      tokens:
+        # The proxies prove themselves with their service account.
+        - name: {{ include "warp.proxyToken" . }}
+          roles: [proxy]
+          method: kubernetes
+          allow: [{namespace: {{ .Release.Namespace }}, service_account: {{ include "warp.proxyName" . }}}]
+        {{- with .Values.auth.tokens }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+    {{- if or .Values.kube.inCluster .Values.apps .Values.databases }}
+    agent:
+      enabled: true
+      hostname: {{ include "warp.fullname" . }}
+      proxy: {{ include "warp.proxyServiceUrl" . | quote }}
+      kube:{{ if not .Values.kube.inCluster }} []{{ end }}
+        {{- include "warp.kubeEntry" .Values.kube | nindent 8 }}
+      apps:{{ if not .Values.apps }} []{{ end }}
+        {{- include "warp.appEntries" .Values.apps | nindent 8 }}
+      {{- with .Values.databases }}
+      databases:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+    {{- end }}
+---
+# A proxy: joins the auth service with its service account token, trusts
+# it through the CA the auth service published, and peers with the other
+# proxies at the address the environment gives it.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "warp.proxyName" . }}
+  namespace: {{ .Release.Namespace }}
+  labels: {{- include "warp.labels" . | nindent 4 }}
+data:
+  warp.yaml: |
+    cluster: {{ .Values.clusterName }}
+    data_dir: /var/lib/warp
+    proxy:
+      enabled: true
+      listen: {{ .Values.proxy.listen }}
+      hostname: {{ .Values.proxy.publicHostname }}
+      public_url: {{ include "warp.publicUrl" . | quote }}
+      auth: {{ include "warp.authServiceUrl" . | quote }}
+      method: kubernetes
+      token: {{ include "warp.proxyToken" . }}
+      kubernetes_token_file: /var/run/secrets/warp/token
+      ca_file: /etc/warp/ca/host-ca.pem
+      names: [{{ .Values.proxy.publicHostname }}, {{ include "warp.fullname" . }}, {{ include "warp.fullname" . }}.{{ .Release.Namespace }}.svc]
+      {{- if .Values.proxy.web.enabled }}
+      web:
+        domain: {{ .Values.proxy.web.domain | default .Values.proxy.publicHostname }}
+        url: {{ .Values.proxy.web.url | default (printf "https://%s" .Values.proxy.publicHostname) | quote }}
+        {{- if .Values.proxy.web.plainHttp }}
+        plain_http: true
+        {{- end }}
+        {{- if .Values.proxy.web.tlsSecret }}
+        cert_file: /etc/warp/tls/tls.crt
+        key_file: /etc/warp/tls/tls.key
+        {{- end }}
+      {{- end }}
+{{- else }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "warp.fullname" . }}
+  namespace: {{ .Release.Namespace }}
+  labels: {{- include "warp.labels" . | nindent 4 }}
+data:
+  warp.yaml: |
+    cluster: {{ .Values.clusterName }}
+    data_dir: /var/lib/warp
+    agent:
+      enabled: true
+      proxy: {{ .Values.agent.proxyUrl }}
+      {{- if .Values.agent.hostname }}
+      hostname: {{ .Values.agent.hostname }}
+      {{- end }}
+      {{- if eq .Values.agent.joinMethod "iam" }}
+      method: iam
+      token: {{ required "agent.tokenName is required with joinMethod iam" .Values.agent.tokenName | quote }}
+      {{- else if eq .Values.agent.joinMethod "kubernetes" }}
+      method: kubernetes
+      token: {{ required "agent.tokenName is required with joinMethod kubernetes" .Values.agent.tokenName | quote }}
+      kubernetes_token_file: /var/run/secrets/warp/token
+      {{- else }}
+      token_file: /etc/warp/join/token
+      {{- end }}
+      {{- if .Values.agent.caPin }}
+      ca_pin: {{ .Values.agent.caPin | quote }}
+      {{- else if .Values.agent.caFromSecret }}
+      ca_file: /etc/warp/join/host-ca.pem
+      {{- end }}
+      kube:{{ if not .Values.agent.kube.inCluster }} []{{ end }}
+        {{- include "warp.kubeEntry" .Values.agent.kube | nindent 8 }}
+      apps:{{ if not .Values.agent.apps }} []{{ end }}
+        {{- include "warp.appEntries" .Values.agent.apps | nindent 8 }}
+      {{- with .Values.agent.databases }}
+      databases:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+{{- end }}

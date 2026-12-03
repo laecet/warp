@@ -1,0 +1,16 @@
+[package]
+name = "warp-rbac"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+chrono = "0.4.45"
+serde = "1.0.229"
+thiserror = "2.0.21"
+warp-types.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,11 @@
+/target
+*.db
+*.db-journal
+.DS_Store
+
+# built web console; embedded into warpd by crates/warp-proxy/build.rs
+web/dist/
+web/node_modules/
+
+# wsh builds for the image; scripts/build-wsh.sh
+dist/

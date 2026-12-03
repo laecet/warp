@@ -1,0 +1,19 @@
+# Develop inside a pod: save as `.warp.yaml` next to the code and run `wsh kube up`.
+# context: dev           # kubeconfig context; the current one unless set
+namespace: default
+workload: deployment/api
+# container: api          # the first container unless set
+# image: ghcr.io/acme/api-dev:latest
+workdir: /app
+sync:
+  - .:/app
+ignore:
+  - target
+  - node_modules
+forward:
+  - 8080:8080
+# reverse:
+#   - 9229:9229
+environment:
+  RUST_LOG: debug
+command: [bash]

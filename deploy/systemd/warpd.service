@@ -1,0 +1,23 @@
+[Unit]
+Description=Warp infrastructure access
+Documentation=https://github.com/laecet/warp
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/warpd start --config /etc/warp/warp.yaml
+Restart=on-failure
+RestartSec=5
+# warpd server switches to the login user itself; it needs root for that
+# and for the SSH host key, nothing else.
+User=root
+StateDirectory=warp
+ConfigurationDirectory=warp
+LimitNOFILE=65536
+# No sandboxing directives: `warpd server` spawns login shells as children,
+# and they would inherit read-only /etc and home directories.
+NoNewPrivileges=false
+
+[Install]
+WantedBy=multi-user.target

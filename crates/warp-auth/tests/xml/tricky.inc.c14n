@@ -1,0 +1,8 @@
+<a:root xmlns="urn:def" xmlns:a="urn:a" xmlns:b="urn:b" xmlns:unused="urn:unused" attr2="&quot;q&quot; tab&#xD;" z="1" b:attr="x&amp;y">
+  <child a:ref="r">text &amp; &lt;more&gt; &#xD; end</child>
+  <b:leaf></b:leaf>
+  <a:other xmlns="urn:other"><inner xmlns=""></inner>&lt;cdata &amp; stuff&gt;</a:other>
+  
+  <?pi data?>
+  <e:ext xmlns:e="urn:e" xml:lang="en" e:q="1"><b:in b:x="2"></b:in></e:ext>
+</a:root>

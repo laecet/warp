@@ -1,0 +1,1 @@
+<a:other xmlns="urn:other" xmlns:a="urn:a" xmlns:b="urn:b" xmlns:unused="urn:unused"><inner xmlns=""></inner>&lt;cdata &amp; stuff&gt;</a:other>

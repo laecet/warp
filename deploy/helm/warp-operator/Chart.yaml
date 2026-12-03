@@ -1,0 +1,7 @@
+apiVersion: v2
+name: warp-operator
+description: Kubernetes operator that reconciles WarpUser, WarpRole, WarpOidcConnector, WarpSamlConnector and WarpJoinToken resources into a Warp cluster
+type: application
+version: 0.0.1
+appVersion: "0.0.1"
+sources: [https://github.com/laecet/warp]

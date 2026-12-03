@@ -1,0 +1,18 @@
+# Applied on a leaf cluster: trust the root called "root". The token comes
+# from the root (`wctl tokens add --roles trusted-cluster`) and is spent by
+# the handshake; the root's users then reach this cluster through the root
+# proxy with their roles mapped as below.
+kind: trusted_cluster
+metadata:
+  name: root
+spec:
+  proxy_url: https://warp.example.com
+  token: <token from the root>
+  # The root's host CA pin (`wctl ca pin` on the root) or `ca_pem`; with
+  # neither, the root's console is asked, as `wsh login` does.
+  ca_pin: sha256:...
+  role_map:
+    - remote: admin
+      local: [admin]
+    - remote: dev
+      local: [dev]

@@ -1,0 +1,22 @@
+{{- if eq .Values.joinMethod "iam" }}
+The operator joins {{ .Values.proxyUrl }} with its AWS credentials, through the
+iam token {{ .Values.tokenName }}. That token must admit this pod's role:
+
+  kind: token
+  metadata: { name: {{ .Values.tokenName }} }
+  spec:
+    roles: [operator]
+    join_method: iam
+    allow:
+      - aws_account: "123456789012"
+        aws_arn: "arn:aws:sts::123456789012:assumed-role/{{ .Release.Name }}-*"
+{{- else }}
+The operator joins {{ .Values.proxyUrl }} with the token in secret {{ .Values.joinSecret }}:
+
+  kubectl -n {{ .Release.Namespace }} create secret generic {{ .Values.joinSecret }} \
+    --from-literal=token=$(wctl tokens add --roles operator) --from-file=host-ca.pem
+{{- end }}
+
+Then declare users, roles, sign-in connectors and join tokens:
+
+  kubectl apply -f examples/kubernetes/

@@ -1,0 +1,110 @@
+{{- if eq .Values.mode "cluster" }}
+# The proxies. Each joins the auth service with the token the kubelet
+# projects for it, trusts the auth service through the CA it published, and
+# announces its pod address so the others can hand it requests for the
+# agents tunnelled to it. Nothing here needs a volume: a restarted proxy
+# joins again.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "warp.proxyName" . }}
+  namespace: {{ .Release.Namespace }}
+  labels: {{- include "warp.labels" . | nindent 4 }}
+    app.kubernetes.io/component: proxy
+spec:
+  replicas: {{ .Values.proxy.replicas }}
+  selector:
+    matchLabels: {{- include "warp.proxySelectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- include "warp.proxySelectorLabels" . | nindent 8 }}
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+        {{- with .Values.podAnnotations }}{{ toYaml . | nindent 8 }}{{- end }}
+    spec:
+      serviceAccountName: {{ include "warp.proxyName" . }}
+      {{- with .Values.podSecurityContext }}
+      securityContext: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: warpd
+          image: {{ include "warp.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args: ["start", "--config", "/etc/warp/warp.yaml"]
+          env:
+            - name: RUST_LOG
+              value: info
+            - name: POD_IP
+              valueFrom: { fieldRef: { fieldPath: status.podIP } }
+            - name: WARP_PEER_NAME
+              valueFrom: { fieldRef: { fieldPath: metadata.name } }
+            - name: WARP_PEER_URL
+              value: https://$(POD_IP):{{ (split ":" .Values.proxy.listen)._1 }}
+            {{- with .Values.extraEnv }}{{ toYaml . | nindent 12 }}{{- end }}
+          ports:
+            - { name: proxy, containerPort: {{ (split ":" .Values.proxy.listen)._1 }} }
+          readinessProbe:
+            tcpSocket: { port: proxy }
+            periodSeconds: 5
+          livenessProbe:
+            tcpSocket: { port: proxy }
+            periodSeconds: 30
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - { name: config, mountPath: /etc/warp/warp.yaml, subPath: warp.yaml }
+            - { name: data, mountPath: /var/lib/warp }
+            - { name: ca, mountPath: /etc/warp/ca, readOnly: true }
+            - { name: join, mountPath: /var/run/secrets/warp, readOnly: true }
+            {{- if .Values.proxy.web.tlsSecret }}
+            - { name: web-tls, mountPath: /etc/warp/tls, readOnly: true }
+            {{- end }}
+          resources: {{- toYaml .Values.proxy.resources | nindent 12 }}
+      volumes:
+        - name: config
+          configMap: { name: {{ include "warp.proxyName" . }} }
+        - name: data
+          emptyDir: {}
+        # Written by the auth service at start; a proxy waits for it.
+        - name: ca
+          configMap: { name: {{ include "warp.caConfigMap" . }} }
+        # The token the proxy joins with: minted for this cluster's name,
+        # so the API server's own token cannot be replayed as a join.
+        - name: join
+          projected:
+            sources:
+              - serviceAccountToken:
+                  audience: {{ .Values.clusterName }}
+                  expirationSeconds: 3600
+                  path: token
+        {{- if .Values.proxy.web.tlsSecret }}
+        - name: web-tls
+          secret: { secretName: {{ .Values.proxy.web.tlsSecret }} }
+        {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- if or .Values.affinity (ne .Values.proxy.antiAffinity "none") }}
+      affinity:
+        {{- with .Values.affinity }}{{ toYaml . | nindent 8 }}{{- end }}
+        {{- if eq .Values.proxy.antiAffinity "hard" }}
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - topologyKey: kubernetes.io/hostname
+              labelSelector:
+                matchLabels: {{- include "warp.proxySelectorLabels" . | nindent 18 }}
+        {{- else if eq .Values.proxy.antiAffinity "soft" }}
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                topologyKey: kubernetes.io/hostname
+                labelSelector:
+                  matchLabels: {{- include "warp.proxySelectorLabels" . | nindent 20 }}
+        {{- end }}
+      {{- end }}
+{{- end }}

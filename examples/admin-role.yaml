@@ -1,0 +1,20 @@
+kind: role
+metadata:
+  name: admin
+spec:
+  options:
+    max_session_ttl: 12h
+    forward_agent: true
+    port_forwarding: true
+  allow:
+    logins: ["{{trait.logins}}", root]
+    server_labels: { "*": ["*"] }
+    app_labels: { "*": ["*"] }
+    kube_labels: { "*": ["*"] }
+    kube_groups: [system:masters]
+    db_labels: { "*": ["*"] }
+    db_users: ["*"]
+    db_names: ["*"]
+    rules:
+      - resources: [user, role, cert_authority, server, app, kube_cluster, database, token, session, event, oidc_connector, saml_connector, recording, trusted_cluster, remote_cluster]
+        verbs: [create, read, update, delete, list]

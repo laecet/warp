@@ -1,0 +1,32 @@
+# All-in-one node: auth, proxy, SSH access to this host, and a web console.
+# Roles that run in the same process join the auth service over loopback
+# with no tokens; split them across machines by setting `proxy:` (or
+# `auth:` for the proxy) and `token_file:` on the remote ones.
+cluster: warp
+data_dir: /var/lib/warp
+
+auth:
+  enabled: true
+  listen: 0.0.0.0:3025
+
+proxy:
+  enabled: true
+  # The one port for wsh, kubectl, agents and browsers.
+  listen: 0.0.0.0:443
+  hostname: warp.example
+  names: [warp.example]
+  web:
+    domain: warp.example
+    # Browsers need a certificate they trust; without these a self-signed
+    # ECDSA certificate is used and browsers will warn.
+    # cert_file: /etc/warp/tls/fullchain.pem
+    # key_file: /etc/warp/tls/privkey.pem
+
+server:
+  enabled: true
+  labels: { env: prod }
+  recordings: /var/lib/warp/recordings
+
+# Kubernetes clusters, apps and databases are served by an agent, here or elsewhere.
+agent:
+  enabled: false

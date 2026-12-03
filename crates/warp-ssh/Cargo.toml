@@ -1,0 +1,30 @@
+[package]
+name = "warp-ssh"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+bytes = "1.12.1"
+chrono = "0.4.45"
+libc = "0.2.190"
+nix = { version = "0.31.3", features = ["fs", "signal", "user"] }
+pty-process = { version = "0.5.3", features = ["async"] }
+russh = "0.64.1"
+serde = "1.0.229"
+serde_json = "1.0.151"
+ssh-key = "0.6.7"
+thiserror = "2.0.21"
+tokio = { version = "1.53.2", features = ["rt-multi-thread", "net", "macros", "sync", "time", "process", "io-util", "fs"] }
+tracing = "0.1.44"
+warp-ca = { version = "0.0.1", path = "../warp-ca" }
+warp-types.workspace = true
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+serde_json = "1.0.151"
+tempfile = "3.27.0"

@@ -1,0 +1,406 @@
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: warpusers.warp.dev
+spec:
+  group: warp.dev
+  names:
+    kind: WarpUser
+    plural: warpusers
+    shortNames:
+    - wuser
+    singular: warpuser
+  scope: Namespaced
+  versions:
+  - additionalPrinterColumns:
+    - jsonPath: .spec.roles
+      name: Roles
+      type: string
+    - jsonPath: .status.synced
+      name: Synced
+      type: boolean
+    name: v1alpha1
+    schema:
+      openAPIV3Schema:
+        description: Auto-generated derived type for WarpUserSpec via `CustomResource`
+        properties:
+          spec:
+            properties:
+              disabled:
+                default: false
+                type: boolean
+              roles:
+                items:
+                  type: string
+                type: array
+              traits:
+                additionalProperties:
+                  items:
+                    type: string
+                  type: array
+                default: {}
+                type: object
+            required:
+            - roles
+            type: object
+          status:
+            description: Status every Warp resource reports back.
+            nullable: true
+            properties:
+              lastError:
+                description: Serialised even when empty so a merge patch clears the last error.
+                nullable: true
+                type: string
+              observedGeneration:
+                format: int64
+                nullable: true
+                type: integer
+              synced:
+                type: boolean
+            required:
+            - synced
+            type: object
+        required:
+        - spec
+        title: WarpUser
+        type: object
+    served: true
+    storage: true
+    subresources:
+      status: {}
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: warproles.warp.dev
+spec:
+  group: warp.dev
+  names:
+    kind: WarpRole
+    plural: warproles
+    shortNames:
+    - wrole
+    singular: warprole
+  scope: Namespaced
+  versions:
+  - additionalPrinterColumns:
+    - jsonPath: .status.synced
+      name: Synced
+      type: boolean
+    name: v1alpha1
+    schema:
+      openAPIV3Schema:
+        description: Auto-generated derived type for WarpRoleSpec via `CustomResource`
+        properties:
+          spec:
+            properties:
+              allow:
+                description: A free-form object, kept whole by the API server.
+                type: object
+                x-kubernetes-preserve-unknown-fields: true
+              deny:
+                description: A free-form object, kept whole by the API server.
+                type: object
+                x-kubernetes-preserve-unknown-fields: true
+              options:
+                description: '`options`, `allow` and `deny` exactly as in a Warp role document.'
+                type: object
+                x-kubernetes-preserve-unknown-fields: true
+            type: object
+          status:
+            description: Status every Warp resource reports back.
+            nullable: true
+            properties:
+              lastError:
+                description: Serialised even when empty so a merge patch clears the last error.
+                nullable: true
+                type: string
+              observedGeneration:
+                format: int64
+                nullable: true
+                type: integer
+              synced:
+                type: boolean
+            required:
+            - synced
+            type: object
+        required:
+        - spec
+        title: WarpRole
+        type: object
+    served: true
+    storage: true
+    subresources:
+      status: {}
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: warpoidcconnectors.warp.dev
+spec:
+  group: warp.dev
+  names:
+    kind: WarpOidcConnector
+    plural: warpoidcconnectors
+    shortNames:
+    - woidc
+    singular: warpoidcconnector
+  scope: Namespaced
+  versions:
+  - additionalPrinterColumns:
+    - jsonPath: .spec.issuer
+      name: Issuer
+      type: string
+    - jsonPath: .status.synced
+      name: Synced
+      type: boolean
+    name: v1alpha1
+    schema:
+      openAPIV3Schema:
+        description: Auto-generated derived type for WarpOidcConnectorSpec via `CustomResource`
+        properties:
+          spec:
+            properties:
+              claimsToRoles:
+                default: []
+                items:
+                  properties:
+                    claim:
+                      type: string
+                    roles:
+                      items:
+                        type: string
+                      type: array
+                    value:
+                      type: string
+                  required:
+                  - claim
+                  - roles
+                  - value
+                  type: object
+                type: array
+              clientId:
+                type: string
+              clientSecretRef:
+                description: Secret and key holding the client secret.
+                nullable: true
+                properties:
+                  key:
+                    type: string
+                  name:
+                    type: string
+                required:
+                - key
+                - name
+                type: object
+              display:
+                nullable: true
+                type: string
+              issuer:
+                type: string
+              redirectUrl:
+                type: string
+              scopes:
+                default: []
+                items:
+                  type: string
+                type: array
+              usernameClaim:
+                nullable: true
+                type: string
+            required:
+            - clientId
+            - issuer
+            - redirectUrl
+            type: object
+          status:
+            description: Status every Warp resource reports back.
+            nullable: true
+            properties:
+              lastError:
+                description: Serialised even when empty so a merge patch clears the last error.
+                nullable: true
+                type: string
+              observedGeneration:
+                format: int64
+                nullable: true
+                type: integer
+              synced:
+                type: boolean
+            required:
+            - synced
+            type: object
+        required:
+        - spec
+        title: WarpOidcConnector
+        type: object
+    served: true
+    storage: true
+    subresources:
+      status: {}
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: warpsamlconnectors.warp.dev
+spec:
+  group: warp.dev
+  names:
+    kind: WarpSamlConnector
+    plural: warpsamlconnectors
+    shortNames:
+    - wsaml
+    singular: warpsamlconnector
+  scope: Namespaced
+  versions:
+  - additionalPrinterColumns:
+    - jsonPath: .spec.acsUrl
+      name: ACS
+      type: string
+    - jsonPath: .status.synced
+      name: Synced
+      type: boolean
+    name: v1alpha1
+    schema:
+      openAPIV3Schema:
+        description: Auto-generated derived type for WarpSamlConnectorSpec via `CustomResource`
+        properties:
+          spec:
+            description: A SAML 2.0 provider, mirrored as a `saml_connector`.
+            properties:
+              acsUrl:
+                type: string
+              attributesToRoles:
+                default: []
+                items:
+                  properties:
+                    name:
+                      type: string
+                    roles:
+                      items:
+                        type: string
+                      type: array
+                    value:
+                      type: string
+                  required:
+                  - name
+                  - roles
+                  - value
+                  type: object
+                type: array
+              display:
+                nullable: true
+                type: string
+              entityId:
+                nullable: true
+                type: string
+              idpMetadata:
+                nullable: true
+                type: string
+              idpMetadataUrl:
+                nullable: true
+                type: string
+              usernameAttribute:
+                nullable: true
+                type: string
+            required:
+            - acsUrl
+            type: object
+          status:
+            description: Status every Warp resource reports back.
+            nullable: true
+            properties:
+              lastError:
+                description: Serialised even when empty so a merge patch clears the last error.
+                nullable: true
+                type: string
+              observedGeneration:
+                format: int64
+                nullable: true
+                type: integer
+              synced:
+                type: boolean
+            required:
+            - synced
+            type: object
+        required:
+        - spec
+        title: WarpSamlConnector
+        type: object
+    served: true
+    storage: true
+    subresources:
+      status: {}
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: warpjointokens.warp.dev
+spec:
+  group: warp.dev
+  names:
+    kind: WarpJoinToken
+    plural: warpjointokens
+    shortNames:
+    - wtoken
+    singular: warpjointoken
+  scope: Namespaced
+  versions:
+  - additionalPrinterColumns:
+    - jsonPath: .spec.roles
+      name: Roles
+      type: string
+    - jsonPath: .spec.secretName
+      name: Secret
+      type: string
+    name: v1alpha1
+    schema:
+      openAPIV3Schema:
+        description: Auto-generated derived type for WarpJoinTokenSpec via `CustomResource`
+        properties:
+          spec:
+            description: |-
+              A join token the operator mints and writes into a Secret, so agents
+              and servers in the cluster can join without anyone running `wctl`.
+            properties:
+              roles:
+                description: 'Service roles the token grants: proxy, server, kube, app, db.'
+                items:
+                  type: string
+                type: array
+              secretName:
+                description: Secret to write `token` (and `host-ca.pem`) into.
+                type: string
+              ttl:
+                default: 24h
+                description: |-
+                  Token lifetime, e.g. `24h`; the token is minted again when the
+                  Secret is deleted.
+                type: string
+            required:
+            - roles
+            - secretName
+            type: object
+          status:
+            nullable: true
+            properties:
+              expires:
+                nullable: true
+                type: string
+              lastError:
+                nullable: true
+                type: string
+              synced:
+                type: boolean
+            required:
+            - synced
+            type: object
+        required:
+        - spec
+        title: WarpJoinToken
+        type: object
+    served: true
+    storage: true
+    subresources:
+      status: {}

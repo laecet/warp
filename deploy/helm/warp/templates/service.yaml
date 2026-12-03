@@ -1,0 +1,46 @@
+{{- if eq .Values.mode "cluster" }}
+# The one port people, kubectl, agents and browsers use, in front of every
+# proxy. A LoadBalancer here must pass TCP through: the proxy terminates
+# TLS itself and sorts the connections by what the client asked for.
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "warp.fullname" . }}
+  namespace: {{ .Release.Namespace }}
+  labels: {{- include "warp.labels" . | nindent 4 }}
+  {{- with .Values.service.annotations }}
+  annotations: {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  type: {{ .Values.service.type }}
+  selector: {{- include "warp.proxySelectorLabels" . | nindent 4 }}
+  ports:
+    - { name: https, port: {{ .Values.service.port }}, targetPort: proxy }
+---
+# The auth service, for the proxies and for callers inside the cluster that
+# want it directly; everyone else reaches it through the proxies.
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "warp.authName" . }}
+  namespace: {{ .Release.Namespace }}
+  labels: {{- include "warp.labels" . | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector: {{- include "warp.authSelectorLabels" . | nindent 4 }}
+  ports:
+    - { name: auth, port: {{ (split ":" .Values.auth.listen)._1 }}, targetPort: auth }
+{{- if .Values.proxy.podDisruptionBudget.enabled }}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ include "warp.fullname" . }}
+  namespace: {{ .Release.Namespace }}
+  labels: {{- include "warp.labels" . | nindent 4 }}
+spec:
+  minAvailable: {{ .Values.proxy.podDisruptionBudget.minAvailable }}
+  selector:
+    matchLabels: {{- include "warp.proxySelectorLabels" . | nindent 6 }}
+{{- end }}
+{{- end }}

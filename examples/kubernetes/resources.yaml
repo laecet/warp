@@ -1,0 +1,53 @@
+apiVersion: warp.dev/v1alpha1
+kind: WarpRole
+metadata:
+  name: dev
+spec:
+  options: { max_session_ttl: 10h }
+  allow:
+    logins: ["{{trait.logins}}", ubuntu]
+    server_labels: { env: [dev] }
+    kube_labels: { env: [dev] }
+    kube_groups: [developers]
+    rules:
+      - { resources: [server, app, kube_cluster, session], verbs: [read, list] }
+---
+apiVersion: warp.dev/v1alpha1
+kind: WarpUser
+metadata:
+  name: alice
+spec:
+  roles: [dev]
+  traits: { logins: [alice] }
+---
+apiVersion: warp.dev/v1alpha1
+kind: WarpOidcConnector
+metadata:
+  name: okta
+spec:
+  issuer: https://example.okta.com
+  clientId: 0oa...
+  clientSecretRef: { name: okta-client, key: secret }
+  redirectUrl: https://warp.example.com/-/warp/sso/callback
+  claimsToRoles:
+    - { claim: groups, value: engineering, roles: [dev] }
+---
+apiVersion: warp.dev/v1alpha1
+kind: WarpSamlConnector
+metadata:
+  name: aws
+spec:
+  display: AWS
+  idpMetadataUrl: https://portal.sso.eu-central-1.amazonaws.com/saml/metadata/MDAwMDAwMDAwMDAwX2lucy0wMDAwMDAwMDAwMDAwMDAw
+  acsUrl: https://warp.example.com/-/warp/sso/saml/acs
+  attributesToRoles:
+    - { name: groups, value: engineering, roles: [dev] }
+---
+apiVersion: warp.dev/v1alpha1
+kind: WarpJoinToken
+metadata:
+  name: agents
+spec:
+  roles: [kube, app]
+  secretName: warp-join
+  ttl: 24h

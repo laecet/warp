@@ -1,0 +1,50 @@
+[package]
+name = "wsh"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+anyhow = "1.0.104"
+base64 = "0.23.1"
+chrono = "0.4.45"
+ciborium = "0.2.2"
+clap = { version = "4.6.7", features = ["derive", "env"] }
+comfy-table = "8.0.1"
+dirs = "7.0.0"
+http = "1.5.0"
+humantime = "2.4.0"
+rand = "0.10.3"
+rpassword = "7.5.4"
+serde = "1.0.229"
+serde_json = "1.0.151"
+serde_yaml_ng = "0.10.0"
+sha2 = "0.10.9"
+tokio = { version = "1.53.2", features = ["rt-multi-thread", "macros", "io-std", "io-util", "net", "process", "signal"] }
+url = "2.5.8"
+warp-api = { version = "0.0.1", path = "../warp-api" }
+warp-ca = { version = "0.0.1", path = "../warp-ca" }
+warp-dev = { version = "0.0.1", path = "../warp-dev" }
+warp-types.workspace = true
+webauthn-rs-proto = "0.5.5"
+# Only to switch on its `vendored` feature: see `static-openssl`.
+openssl-sys = { version = "0.9", optional = true }
+
+[features]
+# Builds OpenSSL from source and links it in, so a released binary needs no
+# OpenSSL on the machine it runs on.
+static-openssl = ["dep:openssl-sys", "openssl-sys/vendored"]
+
+[target.'cfg(target_os = "macos")'.dependencies]
+core-foundation = "0.10.1"
+core-foundation-sys = "0.8.7"
+security-framework = "3.7.0"
+security-framework-sys = "2.17.0"
+
+[dev-dependencies]
+p256 = { version = "0.13.2", features = ["ecdsa"] }
+
+[lints]
+workspace = true

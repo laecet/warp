@@ -1,0 +1,175 @@
+# Warp runs in two shapes from this chart:
+#   cluster: the auth service in a StatefulSet <release>-auth (one replica,
+#            on a volume) with an agent for the hosting cluster and apps
+#            next to it, and the proxies in a Deployment <release>-proxy of
+#            several replicas behind the Service <release>; the proxies
+#            share browser sessions through the auth service and hand each
+#            other requests for the agents tunnelled to them, so any of them
+#            may answer (mode: cluster)
+#   agent:   a pod that joins an existing cluster and serves the Kubernetes
+#            cluster it runs in and/or apps (mode: agent)
+mode: cluster
+
+image:
+  repository: ghcr.io/laecet/warp
+  tag: ""            # defaults to the chart's appVersion
+  pullPolicy: IfNotPresent
+
+clusterName: warp
+
+# ---- mode: cluster ---------------------------------------------------------
+auth:
+  listen: 0.0.0.0:3025
+  # postgres:// URL for the store; SQLite on the volume when empty. Put the
+  # URL in a Secret and reference it via databaseSecret instead of here.
+  database: ""
+  databaseSecret: ""   # Secret with key `url`
+  # Shortest password users may set.
+  passwordMinLength: 8
+  # Rule tokens kept in step with this list at every start, so agents and
+  # the operator are admitted from here rather than with wctl. `method` is
+  # iam unless set to kubernetes. The proxies' own kubernetes token is
+  # declared by the chart and need not be listed.
+  #   - name: aws-operator
+  #     roles: [operator]
+  #     allow: [{aws_account: "123456789012", aws_arn: "arn:aws:sts::123456789012:assumed-role/warp-operator-*"}]
+  #   - name: in-cluster-operator
+  #     roles: [operator]
+  #     method: kubernetes
+  #     allow: [{namespace: warp, service_account: warp-operator}]
+  #   - name: remote-agents
+  #     roles: [kube, app]
+  #     method: kubernetes
+  #     kubernetes_issuer: https://oidc.example.com/<tenant>/<cluster>/
+  #     allow: [{namespace: warp, service_account: warp-agent}]
+  tokens: []
+  resources: {}
+proxy:
+  # Public hostname everything reaches the proxy on: wsh, kubectl, agents
+  # and browsers, all on service.port. The Service must pass TCP through
+  # (an NLB, not an ALB): the proxy terminates TLS itself and tells the
+  # connections apart by ALPN and server name.
+  publicHostname: warp.example.com
+  # URL wsh, kubectl and agents are told to use; https://publicHostname on
+  # service.port unless set.
+  publicUrl: ""
+  listen: 0.0.0.0:3080
+  # How many proxies. Each joins the auth service with its service account
+  # (no secret anywhere) and announces its pod address to the others.
+  replicas: 2
+  # Keep the proxies on different nodes: soft (preferred), hard (required)
+  # or none.
+  antiAffinity: soft
+  podDisruptionBudget:
+    enabled: true
+    minAvailable: 1
+  web:
+    enabled: true
+    # Hostname of the console; apps default to <name>.<domain>. publicHostname when empty.
+    domain: ""
+    # Console URL when it is not https://publicHostname, e.g. behind a separate ingress.
+    url: ""
+    # Also answer plain HTTP on the proxy port for an ingress or Gateway that
+    # terminates TLS and reaches the pod over the cluster network only.
+    plainHttp: false
+    # Secret of type kubernetes.io/tls with a certificate for the domain
+    # (and *.domain for apps). Without it the proxy uses a self-signed one.
+    tlsSecret: ""
+  resources: {}
+# What the auth pod's own agent serves, through the proxies.
+kube:
+  # The Kubernetes cluster this chart is installed in.
+  inCluster: false
+  name: ""
+  labels: {}
+apps: []
+# - name: grafana
+#   uri: http://grafana.monitoring:3000
+#   labels: { team: platform }
+# Databases the agent signs people in to with certificates; entries are
+# passed to the agent's configuration as they are.
+databases: []
+# - name: orders
+#   uri: orders-db.shop:5432
+#   labels: { env: dev }
+#   admin_user: warp-admin    # lets roles with create_db_user_mode make users
+#   ca_file: /etc/warp/db/ca.pem   # the CA its certificate comes from, mounted below
+# More volumes for the pod that runs the agent, such as a database's CA:
+# extraVolumes:
+#   - name: db-ca
+#     secret: { secretName: orders-db-ca }
+# extraVolumeMounts:
+#   - { name: db-ca, mountPath: /etc/warp/db, readOnly: true }
+extraVolumes: []
+extraVolumeMounts: []
+service:
+  # LoadBalancer exposes the proxy port to people and agents; ClusterIP when
+  # only the console is exposed, through an HTTPRoute or Ingress of your own.
+  type: LoadBalancer
+  port: 443
+  annotations: {}
+  # For an AWS NLB with TCP passthrough:
+  #   service.beta.kubernetes.io/aws-load-balancer-type: external
+  #   service.beta.kubernetes.io/aws-load-balancer-nlb-target-type: ip
+  #   service.beta.kubernetes.io/aws-load-balancer-scheme: internet-facing
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 65532
+  runAsGroup: 65532
+  fsGroup: 65532
+# The auth service (mode cluster) and an agent (mode agent) keep their state
+# on a volume. For the auth service it holds the database and the CAs: a new
+# volume is a new cluster identity. An agent without one spends its
+# single-use join token on every reschedule.
+persistence:
+  enabled: true
+  size: 1Gi
+  storageClass: ""
+  # Existing claim to use instead of creating one.
+  existingClaim: ""
+
+# ---- mode: agent -----------------------------------------------------------
+agent:
+  # The console or the proxy. Unless caPin or caFromSecret is set, the agent
+  # finds the cluster over this URL's publicly trusted certificate (as
+  # `wsh login` does) and joins and tunnels through the API address it learns.
+  proxyUrl: https://warp.example.com
+  # token: joinSecret's `token` key holds a secret from `wctl tokens add`.
+  # iam:   tokenName names an iam token (join_method: iam with allow rules);
+  #        the pod's AWS credentials, e.g. EKS Pod Identity, prove it, so no
+  #        secret exists anywhere and a rescheduled agent simply joins again.
+  # kubernetes: tokenName names a kubernetes token whose kubernetes_issuer is
+  #        this cluster's service account issuer; the pod's projected token
+  #        proves it, so it works from any cluster with a public OIDC issuer
+  #        (AKS, GKE, EKS) and, like iam, needs no secret.
+  joinMethod: token
+  joinSecret: warp-join
+  tokenName: ""
+  # With joinMethod kubernetes: the audience of the projected token, which
+  # must be the name of the cluster the agent joins (its auth service's
+  # `cluster`). Defaults to clusterName, right when they are the same.
+  kubernetesAudience: ""
+  # `sha256:…` from `wctl ca pin`, for a cluster without a public certificate.
+  caPin: ""
+  # Or take the host CA from joinSecret's `host-ca.pem`.
+  caFromSecret: false
+  hostname: ""
+  kube:
+    inCluster: true
+    name: ""
+    labels: {}
+  apps: []
+  databases: []
+
+# Kubernetes impersonation: the pod serving the hosting cluster needs these
+# to act as users. In mode cluster the auth pod also reviews the proxies'
+# service account tokens and publishes the host CA as a ConfigMap.
+rbac:
+  create: true
+
+resources: {}
+nodeSelector: {}
+tolerations: []
+affinity: {}
+podAnnotations: {}
+extraEnv: []
