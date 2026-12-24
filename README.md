@@ -734,7 +734,7 @@ a file. Split roles across machines by giving the remote ones `auth:`,
   need no outside server, the console build and the charts; the Postgres
   and ClickHouse tests run by hand (`WARP_TEST_POSTGRES`,
   `WARP_TEST_CLICKHOUSE`);
-  `release.yml` runs semantic-release on `main`: Conventional Commits since
+  `release.yml` runs the same checks on `main` and, if they pass, semantic-release: Conventional Commits since
   the last `v*` tag decide the next version (a breaking change a major,
   `feat:` a minor, anything else a patch), which is tagged with release notes and built into a `linux/amd64`
   image and the two charts on GHCR, with `wsh` for macOS (Apple silicon),

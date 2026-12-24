@@ -1,8 +1,8 @@
 name: ci
+# On main and for tags, release.yml runs this before it releases.
 on:
-  push:
-    branches: [main]
   pull_request:
+  workflow_call:
 
 permissions:
   contents: read
